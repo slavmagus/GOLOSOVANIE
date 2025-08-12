@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Распределение очков: Фильмы</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+    }
+    .film {
+      margin-bottom: 20px;
+    }
+    label {
+      font-weight: bold;
+      display: block;
+    }
+    input[type=range] {
+      width: 100%;
+    }
+    .value {
+      font-weight: normal;
+      margin-left: 10px;
+    }
+    .buttons {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .inline-input {
+      width: 60px;
+      margin-left: 10px;
+    }
+    .divider {
+      margin-top: 30px;
+      border-top: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <h1>Распредели очки между фильмами</h1>
+
+  <div id="films-container"></div>
+
+  <h3 id="total">Всего: 0 / 1000</h3>
+
+  <div class="buttons">
+    <button onclick="resetAll()">Сбросить</button>
+    <button onclick="exportData()">Экспорт в .txt</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <label>
+    <input type="checkbox" id="customToggle" onchange="toggleCustom()"> Добавить свой вариант (макс. 100 очков)
+  </label>
+  <div id="custom-block" style="display: none; margin-top: 10px;">
+    <input type="text" id="customName" placeholder="Название варианта" />
+    <div id="custom-container"></div>
+  </div>
+
+  <script>
+    let MAX_TOTAL = 1000;
+    const defaultMax = 1000;
+    let isCustomAdded = false;
+    let customValue = 0;
+    let customNameStored = "";
+
+    const films = [
+      "Охота (2012) - драма жизни и Мадс Миккельсен",
+      "Черри (По наклонной) (2020) - Том Холланд вернулся с СВО",
+      "Зодиак (2007)- Джейк Джилленхол и Тони Старк ищут убийцу",
+      "Пленница (2013(2014)) - пропала дочь, Райан Рейнольдс",
+      "Перелом (2007) - триллер, Райан Гослинг",
+      "Идиократия (2005) - фильм из шортсов про тупое общество будущего",
+      "Не Смотрите Наверх (2021) - повесточка от нетфликса + конец света с ДиКаприо",
+      "Враг (2013) - Джейк Джилленхол кого-то ищет",
+      "Игра на понижение (2015) - челы делают деньги в кризис",
+      "Красивый, Плохой, Злой (2018) - триллер с Заком Эфроном (из За пивом)",
+      "Во всё тяжкое (2018) - Джонни Депп профессор",
+      "Еще по одной (2020) - пьем с Мадсом Миккельсеном"
+    ];
+
+    const values = Array(films.length).fill(0);
+    const sliders = [];
+    const inputs = [];
+
+    function createSliders() {
+      const container = document.getElementById("films-container");
+      container.innerHTML = "";
+      sliders.length = 0;
+      inputs.length = 0;
+
+      films.forEach((film, index) => {
+        container.appendChild(buildFilmSlider(film, index, values[index], false));
+      });
+    }
+
+    function buildFilmSlider(name, index, initialValue, isCustom = false) {
+      const div = document.createElement("div");
+      div.className = "film";
+
+      const label = document.createElement("label");
+      label.textContent = name;
+      div.appendChild(label);
+
+      const slider = document.createElement("input");
+      slider.type = "range";
+      slider.min = isCustom ? 0 : -300;
+      slider.max = isCustom ? 100 : 700;
+      slider.value = initialValue;
+      slider.step = 1;
+      slider.dataset.index = index;
+
+      const valueDisplay = document.createElement("span");
+      valueDisplay.className = "value";
+      valueDisplay.textContent = initialValue;
+
+      const numberInput = document.createElement("input");
+      numberInput.type = "number";
+      numberInput.className = "inline-input";
+      numberInput.min = isCustom ? 0 : -300;
+      numberInput.max = isCustom ? 100 : 700;
+      numberInput.value = initialValue;
+
+      numberInput.oninput = () => {
+        let val = parseInt(numberInput.value) || 0;
+        val = Math.max(parseInt(numberInput.min), Math.min(parseInt(numberInput.max), val));
+
+        if (isCustom) {
+          customValue = val;
+        } else {
+          values[index] = val;
+        }
+
+        slider.value = val;
+        valueDisplay.textContent = val;
+        updateTotal();
+      };
+
+      slider.oninput = () => {
+        const val = parseInt(slider.value);
+        if (isCustom) {
+          customValue = val;
+        } else {
+          values[index] = val;
+        }
+        valueDisplay.textContent = val;
+        numberInput.value = val;
+        updateTotal();
+      };
+
+      if (!isCustom) {
+        sliders[index] = slider;
+        inputs[index] = numberInput;
+      }
+
+      div.appendChild(slider);
+      div.appendChild(valueDisplay);
+      div.appendChild(numberInput);
+
+      return div;
+    }
+
+    function updateTotal() {
+      let total = values.reduce((sum, val) => sum + Math.abs(val), 0);
+      if (isCustomAdded) total += customValue;
+
+      if (total > MAX_TOTAL) {
+        const factor = MAX_TOTAL / total;
+        for (let i = 0; i < values.length; i++) {
+          values[i] = Math.round(values[i] * factor);
+          sliders[i].value = values[i];
+          inputs[i].value = values[i];
+          sliders[i].nextSibling.textContent = values[i];
+        }
+        if (isCustomAdded) {
+          customValue = Math.round(customValue * factor);
+          const slider = document.querySelector("#custom-container input[type=range]");
+          const input = document.querySelector("#custom-container input[type=number]");
+          slider.value = customValue;
+          input.value = customValue;
+          slider.nextSibling.textContent = customValue;
+        }
+
+        total = MAX_TOTAL;
+      }
+
+      document.getElementById("total").textContent = `Всего: ${total} / ${MAX_TOTAL}`;
+    }
+
+    function resetAll() {
+      for (let i = 0; i < values.length; i++) {
+        values[i] = 0;
+        sliders[i].value = 0;
+        inputs[i].value = 0;
+        sliders[i].nextSibling.textContent = "0";
+      }
+      if (isCustomAdded) {
+        customValue = 0;
+        const slider = document.querySelector("#custom-container input[type=range]");
+        const input = document.querySelector("#custom-container input[type=number]");
+        slider.value = 0;
+        input.value = 0;
+        slider.nextSibling.textContent = "0";
+      }
+
+      updateTotal();
+    }
+
+    function exportData() {
+      const allLabels = [...document.querySelectorAll("#films-container label")];
+      const lines = allLabels.map((label, i) => `${label.textContent}, ${values[i]}`);
+
+      if (isCustomAdded) {
+  const name = customNameStored || "Мой вариант";
+lines.push(`${name}, ${customValue}`);
+}
+
+      const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "allocation.txt";
+      link.click();
+    }
+
+    function toggleCustom() {
+      const checkbox = document.getElementById("customToggle");
+      const block = document.getElementById("custom-block");
+      const nameInput = document.getElementById("customName");
+      const container = document.getElementById("custom-container");
+
+      if (checkbox.checked && !isCustomAdded) {
+                customNameStored = nameInput.value.trim() || "Мой Вариант";
+        isCustomAdded = true;
+        MAX_TOTAL = 100; // снижение лимита
+        block.style.display = "block";
+        container.innerHTML = "";
+        customValue = 0;
+        container.appendChild(buildFilmSlider(customNameStored, -1, 0, true));
+        nameInput.addEventListener("input", () => {
+  customNameStored = nameInput.value.trim() || "Мой Вариант";
+});
+        updateTotal();
+      } else {
+        if (isCustomAdded) {
+          isCustomAdded = false;
+          customValue = 0;
+          customNameStored = "";
+          MAX_TOTAL = defaultMax;
+          block.style.display = "none";
+          document.getElementById("customName").value = "";
+          container.innerHTML = "";
+          updateTotal();
+        }
+        checkbox.checked = false;
+      }
+    }
+
+    // init
+    createSliders();
+  </script>
+</body>
+</html>
